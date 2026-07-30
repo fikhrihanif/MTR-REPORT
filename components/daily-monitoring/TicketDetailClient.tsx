@@ -1,16 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
-  Pencil,
   CheckCircle2,
   Trash2,
   Clock,
   Monitor,
   Send,
   AlertTriangle,
+  FileText,
+  Truck,
+  CornerDownLeft,
+  Building,
+  Info,
 } from "lucide-react";
 import { Card, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -18,7 +22,7 @@ import { Input } from "@/components/ui/Input";
 import { Badge } from "@/components/ui/Badge";
 import { Modal } from "@/components/ui/Modal";
 import { cn } from "@/lib/cn";
-import { fmtDateTime, toWibInputValue, wibInputToISO } from "@/lib/format";
+import { fmtDateTime } from "@/lib/format";
 import type { TicketDetail } from "@/lib/ticketQueries";
 
 interface Props {
@@ -45,36 +49,58 @@ export function TicketDetailClient({
     !readOnly &&
     role !== "supervisi" &&
     (role === "superadmin" || ticket.ownerId === currentUserId);
-  
+
   const isSelesai = ticket.status === "selesai";
 
-  // --- Kegiatan baru ---
+  // State log kegiatan manual
   const [kegiatan, setKegiatan] = useState("");
   const [savingKegiatan, setSavingKegiatan] = useState(false);
   const [kegiatanErr, setKegiatanErr] = useState("");
 
-  // --- Edit Detail ---
-  const [editOpen, setEditOpen] = useState(false);
-  const [savingEdit, setSavingEdit] = useState(false);
-  const [editErr, setEditErr] = useState("");
-  const [editForm, setEditForm] = useState({
-    jenisGangguan: ticket.jenisGangguan || "",
-    sumberPenyebab: ticket.sumberPenyebab || "",
-    metodePenanganan: ticket.metodePenanganan || "",
-    wsVendor: ticket.wsVendor || "",
-    wsTglKeVendor: ticket.wsTglKeVendor ? toWibInputValue(ticket.wsTglKeVendor) : "",
-    wsTglSelesaiVendor: ticket.wsTglSelesaiVendor ? toWibInputValue(ticket.wsTglSelesaiVendor) : "",
-    wsTglKembaliKeCabang: ticket.wsTglKembaliKeCabang ? toWibInputValue(ticket.wsTglKembaliKeCabang) : "",
-    wsPicTerima: ticket.wsPicTerima || "",
-    keterangan: ticket.keterangan || "",
-  });
+  // State Modal Detail (Read-Only)
+  const [detailModalOpen, setDetailModalOpen] = useState(false);
 
-  // --- Hapus & Close ---
+  // State Penyerahan ke Vendor Modal
+  const [vendorModalOpen, setVendorModalOpen] = useState(false);
+  const [vendorNameInput, setVendorNameInput] = useState(ticket.wsVendor || "");
+  const [vendorSaving, setVendorSaving] = useState(false);
+  const [vendorErr, setVendorErr] = useState("");
+  const [vendorOptions, setVendorOptions] = useState<string[]>(["PT Infomedia", "Vendor Lenovo", "PT Multipolar", "Vendor HP", "PT Visionet"]);
+
+  useEffect(() => {
+    fetch("/api/master-options")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.vendorList && Array.isArray(data.vendorList)) {
+          setVendorOptions(data.vendorList);
+        }
+      })
+      .catch((err) => console.error("Gagal memuat vendor options:", err));
+  }, []);
+
+  // State Pengembalian dari Vendor Modal
+  const [vendorReturnModalOpen, setVendorReturnModalOpen] = useState(false);
+  const [vendorReturnSaving, setVendorReturnSaving] = useState(false);
+  const [vendorReturnErr, setVendorReturnErr] = useState("");
+
+  // State Penyerahan ke Cabang Modal
+  const [cabangModalOpen, setCabangModalOpen] = useState(false);
+  const [picTerimaInput, setPicTerimaInput] = useState(ticket.wsPicTerima || "");
+  const [keteranganCabangInput, setKeteranganCabangInput] = useState(ticket.keterangan || "");
+  const [cabangSaving, setCabangSaving] = useState(false);
+  const [cabangErr, setCabangErr] = useState("");
+
+  // State Hapus & Close
   const [delOpen, setDelOpen] = useState(false);
   const [delBusy, setDelBusy] = useState(false);
   const [closeOpen, setCloseOpen] = useState(false);
   const [closeBusy, setCloseBusy] = useState(false);
   const [actionErr, setActionErr] = useState("");
+
+  // Hitung status vendor saat ini
+  const isSentToVendor =
+    Boolean(ticket.wsTglKeVendor) &&
+    (!ticket.wsTglSelesaiVendor || new Date(ticket.wsTglSelesaiVendor) < new Date(ticket.wsTglKeVendor!));
 
   async function reload() {
     try {
@@ -82,6 +108,9 @@ export function TicketDetailClient({
       if (res.ok) {
         const data = await res.json();
         setTicket(data.item);
+        if (data.item.wsVendor) setVendorNameInput(data.item.wsVendor);
+        if (data.item.wsPicTerima) setPicTerimaInput(data.item.wsPicTerima);
+        if (data.item.keterangan) setKeteranganCabangInput(data.item.keterangan);
       }
     } catch (e) {
       console.error("Gagal memuat ulang tiket:", e);
@@ -113,32 +142,96 @@ export function TicketDetailClient({
     }
   }
 
-  async function submitEdit(e: React.FormEvent) {
+  // --- HANDLER PENYERAHAN KE VENDOR ---
+  async function handleSendToVendor(e: React.FormEvent) {
     e.preventDefault();
-    setEditErr("");
-    setSavingEdit(true);
+    setVendorErr("");
+    if (!vendorNameInput.trim()) return setVendorErr("Nama Vendor wajib diisi.");
+    setVendorSaving(true);
     try {
       const res = await fetch(`/api/tickets/${ticket.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...editForm,
-          wsTglKeVendor: editForm.wsTglKeVendor ? wibInputToISO(editForm.wsTglKeVendor) : null,
-          wsTglSelesaiVendor: editForm.wsTglSelesaiVendor ? wibInputToISO(editForm.wsTglSelesaiVendor) : null,
-          wsTglKembaliKeCabang: editForm.wsTglKembaliKeCabang ? wibInputToISO(editForm.wsTglKembaliKeCabang) : null,
+          wsVendor: vendorNameInput.trim(),
+          wsTglKeVendor: new Date().toISOString(),
+          activityText: `Penyerahan ke Vendor ${vendorNameInput.trim()}`,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
-        setEditErr(data.error ?? "Gagal menyimpan detail.");
+        setVendorErr(data.error ?? "Gagal mencatat penyerahan ke vendor.");
         return;
       }
-      setEditOpen(false);
+      setVendorModalOpen(false);
       await reload();
     } catch {
-      setEditErr("Terjadi kesalahan jaringan.");
+      setVendorErr("Terjadi kesalahan jaringan.");
     } finally {
-      setSavingEdit(false);
+      setVendorSaving(false);
+    }
+  }
+
+  // --- HANDLER PENGEMBALIAN DARI VENDOR ---
+  async function handleReturnFromVendor() {
+    setVendorReturnErr("");
+    setVendorReturnSaving(true);
+    try {
+      const vendorName = ticket.wsVendor || vendorNameInput || "Vendor";
+      const res = await fetch(`/api/tickets/${ticket.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          wsTglSelesaiVendor: new Date().toISOString(),
+          activityText: `Pengembalian dari Vendor ${vendorName}`,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setVendorReturnErr(data.error ?? "Gagal mencatat pengembalian dari vendor.");
+        return;
+      }
+      setVendorReturnModalOpen(false);
+      await reload();
+    } catch {
+      setVendorReturnErr("Terjadi kesalahan jaringan.");
+    } finally {
+      setVendorReturnSaving(false);
+    }
+  }
+
+  // --- HANDLER PENYERAHAN KE CABANG ---
+  async function handleSendToCabang(e: React.FormEvent) {
+    e.preventDefault();
+    setCabangErr("");
+    if (!picTerimaInput.trim()) return setCabangErr("Nama PIC Penerima wajib diisi.");
+    setCabangSaving(true);
+    try {
+      const activityText = `Penyerahan ke Cabang: Diterima oleh ${picTerimaInput.trim()}${
+        keteranganCabangInput.trim() ? ` (${keteranganCabangInput.trim()})` : ""
+      }`;
+
+      const res = await fetch(`/api/tickets/${ticket.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          wsTglKembaliKeCabang: new Date().toISOString(),
+          wsPicTerima: picTerimaInput.trim(),
+          keterangan: keteranganCabangInput.trim() || undefined,
+          activityText,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setCabangErr(data.error ?? "Gagal mencatat penyerahan ke cabang.");
+        return;
+      }
+      setCabangModalOpen(false);
+      await reload();
+    } catch {
+      setCabangErr("Terjadi kesalahan jaringan.");
+    } finally {
+      setCabangSaving(false);
     }
   }
 
@@ -234,12 +327,64 @@ export function TicketDetailClient({
           </div>
         </div>
 
-        {/* Aksi */}
+        {/* BARIS TOMBOL AKSI */}
         {canMutate && (
           <div className="mt-4 pt-4 border-t border-gray-100 flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
-              <Pencil className="w-4 h-4" /> Ubah Detail
+            {/* Tombol Detail (Read-Only) */}
+            <Button variant="outline" size="sm" onClick={() => setDetailModalOpen(true)}>
+              <Info className="w-4 h-4 text-gray-600" /> Detail
             </Button>
+
+            {/* Tombol Vendor Dynamically Toggle */}
+            {!isSentToVendor ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setVendorErr("");
+                  setVendorModalOpen(true);
+                }}
+                className="border-amber-600 text-amber-700 hover:bg-amber-50"
+              >
+                <Truck className="w-4 h-4 text-amber-600" /> Penyerahan ke Vendor
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setVendorReturnErr("");
+                  setVendorReturnModalOpen(true);
+                }}
+                className="border-orange-600 text-orange-700 hover:bg-orange-50"
+              >
+                <CornerDownLeft className="w-4 h-4 text-orange-600" /> Pengembalian dari Vendor
+              </Button>
+            )}
+
+            {/* Tombol Penyerahan ke Cabang */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setCabangErr("");
+                setCabangModalOpen(true);
+              }}
+              className="border-emerald-600 text-emerald-700 hover:bg-emerald-50"
+            >
+              <Building className="w-4 h-4 text-emerald-600" /> Penyerahan ke Cabang
+            </Button>
+
+            {/* Tombol Berita Acara (Mengarahkan ke Rekap Berita Acara dengan ticketId terpilih) */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push(`/rekap-laporan?tab=berita-acara&ticketId=${ticket.id}`)}
+              className="border-blue-600 text-blue-700 hover:bg-blue-50"
+            >
+              <FileText className="w-4 h-4 text-blue-600" /> Berita Acara
+            </Button>
+
             {!isSelesai && (
               <Button
                 size="sm"
@@ -251,6 +396,7 @@ export function TicketDetailClient({
                 <CheckCircle2 className="w-4 h-4" /> Close Tiket
               </Button>
             )}
+
             <Button
               variant="danger"
               size="sm"
@@ -290,23 +436,23 @@ export function TicketDetailClient({
           </Card>
 
           <Card>
-            <CardTitle className="mb-3">Penanganan Vendor</CardTitle>
+            <CardTitle className="mb-3">Penanganan Vendor & Cabang</CardTitle>
             <dl className="space-y-2.5 text-sm">
               <Field label="Vendor" value={ticket.wsVendor} />
               <Field label="Tanggal ke Vendor" value={ticket.wsTglKeVendor ? fmtDateTime(ticket.wsTglKeVendor) : null} />
               <Field label="Selesai Vendor" value={ticket.wsTglSelesaiVendor ? fmtDateTime(ticket.wsTglSelesaiVendor) : null} />
               <Field label="Kembali ke Cabang" value={ticket.wsTglKembaliKeCabang ? fmtDateTime(ticket.wsTglKembaliKeCabang) : null} />
-              <Field label="PIC Penerima" value={ticket.wsPicTerima} />
+              <Field label="PIC Penerima Cabang" value={ticket.wsPicTerima} />
               <Field label="Keterangan" value={ticket.keterangan} />
             </dl>
           </Card>
         </div>
 
-        {/* Kegiatan penanganan */}
+        {/* Log Kronologi penanganan */}
         <Card className="lg:col-span-2">
           <CardTitle className="mb-1">Log Kronologi Penanganan</CardTitle>
           <p className="text-xs text-gray-500 mb-4">
-            Catatan log aktivitas perbaikan. Entri baru akan ditambahkan di bagian bawah secara kronologis.
+            Catatan log aktivitas perbaikan. Entri baru ditambahkan secara otomatis pada saat penyerahan vendor/cabang maupun entri manual.
           </p>
 
           {canMutate && !isSelesai && (
@@ -345,98 +491,174 @@ export function TicketDetailClient({
         </Card>
       </div>
 
-      {/* ---- Modal edit detail ---- */}
+      {/* ---- MODAL DETAIL (READ-ONLY) ---- */}
       <Modal
-        open={editOpen}
-        onClose={() => setEditOpen(false)}
-        title="Ubah Detail & Klasifikasi Gangguan"
+        open={detailModalOpen}
+        onClose={() => setDetailModalOpen(false)}
+        title="Detail Perangkat & Tiket"
         size="lg"
       >
-        <form onSubmit={submitEdit} className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <Input
-              label="Jenis Gangguan"
-              value={editForm.jenisGangguan}
-              onChange={(e) => setEditForm({ ...editForm, jenisGangguan: e.target.value })}
-            />
-            <Input
-              label="Sumber Penyebab"
-              value={editForm.sumberPenyebab}
-              onChange={(e) => setEditForm({ ...editForm, sumberPenyebab: e.target.value })}
-            />
-            <Input
-              label="Metode Penanganan"
-              value={editForm.metodePenanganan}
-              onChange={(e) => setEditForm({ ...editForm, metodePenanganan: e.target.value })}
-            />
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Input
-              label="Vendor"
-              value={editForm.wsVendor}
-              onChange={(e) => setEditForm({ ...editForm, wsVendor: e.target.value })}
-            />
-            <div className="flex flex-col gap-1">
-              <label htmlFor="edit-tgl-vendor" className="text-sm font-medium text-gray-700">Tanggal Kirim ke Vendor</label>
-              <input
-                id="edit-tgl-vendor"
-                type="datetime-local"
-                value={editForm.wsTglKeVendor}
-                onChange={(e) => setEditForm({ ...editForm, wsTglKeVendor: e.target.value })}
-                className="w-full px-3 py-2 text-sm rounded-md border border-gray-300 bg-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
-              />
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-gray-50 p-4 rounded-lg text-sm border border-gray-200">
+            <div>
+              <span className="text-xs text-gray-500 font-semibold uppercase block">Nomor Tiket</span>
+              <span className="font-bold text-gray-900 font-mono text-base">{ticket.noTiket}</span>
+            </div>
+            <div>
+              <span className="text-xs text-gray-500 font-semibold uppercase block">Cabang</span>
+              <span className="font-bold text-gray-900">{ticket.wsCabang} {ticket.wsCapem ? `(Capem ${ticket.wsCapem})` : ""}</span>
+            </div>
+            <div>
+              <span className="text-xs text-gray-500 font-semibold uppercase block">Merek Perangkat</span>
+              <span className="font-medium text-gray-800">{ticket.wsMerekKomputer || "—"}</span>
+            </div>
+            <div>
+              <span className="text-xs text-gray-500 font-semibold uppercase block">Serial Number (S/N)</span>
+              <span className="font-mono font-medium text-gray-800">{ticket.wsSnKomputer || "—"}</span>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="flex flex-col gap-1">
-              <label htmlFor="edit-tgl-selesai-vendor" className="text-sm font-medium text-gray-700">Tanggal Selesai Vendor</label>
-              <input
-                id="edit-tgl-selesai-vendor"
-                type="datetime-local"
-                value={editForm.wsTglSelesaiVendor}
-                onChange={(e) => setEditForm({ ...editForm, wsTglSelesaiVendor: e.target.value })}
-                className="w-full px-3 py-2 text-sm rounded-md border border-gray-300 bg-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
-              />
+          <Card padding="md" className="border border-gray-200">
+            <h4 className="font-bold text-sm text-gray-900 mb-2">Informasi Masuk & Surat</h4>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <Field label="Nomor Surat Cabang" value={ticket.wsNoSurat} />
+              <Field label="Tanggal Masuk IT" value={fmtDateTime(ticket.wsTanggalMasuk)} />
+              <Field label="Kelengkapan" value={ticket.wsKelengkapan} />
+              <Field label="Kontak Pelapor" value={`${ticket.cpNama} (${ticket.cpTelp || "—"})`} />
             </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="edit-tgl-kembali" className="text-sm font-medium text-gray-700">Tanggal Kembali ke Cabang</label>
-              <input
-                id="edit-tgl-kembali"
-                type="datetime-local"
-                value={editForm.wsTglKembaliKeCabang}
-                onChange={(e) => setEditForm({ ...editForm, wsTglKembaliKeCabang: e.target.value })}
-                className="w-full px-3 py-2 text-sm rounded-md border border-gray-300 bg-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-colors"
-              />
-            </div>
-          </div>
+          </Card>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Card padding="md" className="border border-gray-200">
+            <h4 className="font-bold text-sm text-gray-900 mb-2">Kerusakan & Penanganan Vendor/Cabang</h4>
+            <div className="space-y-2 text-sm">
+              <Field label="Kerusakan" value={ticket.wsKerusakan} />
+              <Field label="Vendor" value={ticket.wsVendor} />
+              <Field label="Tanggal ke Vendor" value={ticket.wsTglKeVendor ? fmtDateTime(ticket.wsTglKeVendor) : null} />
+              <Field label="Selesai Vendor" value={ticket.wsTglSelesaiVendor ? fmtDateTime(ticket.wsTglSelesaiVendor) : null} />
+              <Field label="Kembali ke Cabang" value={ticket.wsTglKembaliKeCabang ? fmtDateTime(ticket.wsTglKembaliKeCabang) : null} />
+              <Field label="PIC Penerima Cabang" value={ticket.wsPicTerima} />
+              <Field label="Keterangan" value={ticket.keterangan} />
+            </div>
+          </Card>
+
+          <div className="flex justify-end pt-2">
+            <Button variant="secondary" onClick={() => setDetailModalOpen(false)}>
+              Tutup
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* ---- MODAL PENYERAHAN KE VENDOR ---- */}
+      <Modal
+        open={vendorModalOpen}
+        onClose={() => setVendorModalOpen(false)}
+        title="Penyerahan Perangkat ke Vendor"
+        size="md"
+      >
+        <form onSubmit={handleSendToVendor} className="space-y-4">
+          <p className="text-sm text-gray-600">
+            Masukkan nama vendor perbaikan. Waktu penyerahan akan otomatis tercatat pada log kronologi penanganan.
+          </p>
+          <div className="space-y-3">
+            <div className="flex flex-col gap-1">
+              <label className="text-sm font-medium text-gray-700">Pilih dari Master Vendor Terdaftar</label>
+              <select
+                className="w-full px-3 py-2 text-sm rounded-md border border-gray-300 bg-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                onChange={(e) => {
+                  if (e.target.value) setVendorNameInput(e.target.value);
+                }}
+                defaultValue=""
+              >
+                <option value="">-- Pilih Vendor Terdaftar --</option>
+                {vendorOptions.map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <Input
-              label="PIC Penerima Cabang"
-              value={editForm.wsPicTerima}
-              onChange={(e) => setEditForm({ ...editForm, wsPicTerima: e.target.value })}
+              label="Nama Vendor (Manual / Hasil Pilihan)"
+              required
+              placeholder="cth: PT Infomedia / Vendor Lenovo"
+              value={vendorNameInput}
+              onChange={(e) => setVendorNameInput(e.target.value)}
             />
           </div>
+          {vendorErr && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">{vendorErr}</p>}
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setVendorModalOpen(false)}>
+              Batal
+            </Button>
+            <Button type="submit" loading={vendorSaving} className="bg-amber-600 hover:bg-amber-700 text-white">
+              <Truck className="w-4 h-4 mr-1" /> Konfirmasi Penyerahan Vendor
+            </Button>
+          </div>
+        </form>
+      </Modal>
 
+      {/* ---- MODAL PENGEMBALIAN DARI VENDOR ---- */}
+      <Modal
+        open={vendorReturnModalOpen}
+        onClose={() => setVendorReturnModalOpen(false)}
+        title="Pengembalian Perangkat dari Vendor"
+        size="md"
+      >
+        <div className="space-y-4">
+          <p className="text-sm text-gray-600">
+            Konfirmasi bahwa perangkat telah selesai diperbaiki dan diterima kembali dari vendor{" "}
+            <span className="font-bold text-gray-900">{ticket.wsVendor || vendorNameInput}</span>. 
+            Waktu pengembalian akan tercatat otomatis.
+          </p>
+          {vendorReturnErr && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">{vendorReturnErr}</p>}
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setVendorReturnModalOpen(false)}>
+              Batal
+            </Button>
+            <Button onClick={handleReturnFromVendor} loading={vendorReturnSaving} className="bg-orange-600 hover:bg-orange-700 text-white">
+              <CornerDownLeft className="w-4 h-4 mr-1" /> Konfirmasi Pengembalian Vendor
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* ---- MODAL PENYERAHAN KE CABANG ---- */}
+      <Modal
+        open={cabangModalOpen}
+        onClose={() => setCabangModalOpen(false)}
+        title="Penyerahan Perangkat ke Cabang"
+        size="md"
+      >
+        <form onSubmit={handleSendToCabang} className="space-y-4">
+          <p className="text-sm text-gray-600">
+            Masukkan nama PIC penerima dari cabang. Nama ini akan otomatis terisi pada Berita Acara Serah Terima.
+          </p>
+          <Input
+            label="Nama PIC Penerima Cabang"
+            required
+            placeholder="cth: Ahmad Fauzi"
+            value={picTerimaInput}
+            onChange={(e) => setPicTerimaInput(e.target.value)}
+          />
           <div className="flex flex-col gap-1">
-            <label className="text-sm font-medium text-gray-700">Keterangan Tambahan</label>
+            <label className="text-sm font-medium text-gray-700">Keterangan Opsional</label>
             <textarea
               rows={2}
-              value={editForm.keterangan}
-              onChange={(e) => setEditForm({ ...editForm, keterangan: e.target.value })}
+              value={keteranganCabangInput}
+              onChange={(e) => setKeteranganCabangInput(e.target.value)}
+              placeholder="Keterangan tambahan jika ada..."
               className="w-full px-3 py-2 text-sm rounded-md border border-gray-300 bg-white focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
             />
           </div>
-
-          {editErr && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">{editErr}</p>}
+          {cabangErr && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">{cabangErr}</p>}
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setEditOpen(false)}>
+            <Button type="button" variant="secondary" onClick={() => setCabangModalOpen(false)}>
               Batal
             </Button>
-            <Button type="submit" loading={savingEdit}>
-              Simpan Perubahan
+            <Button type="submit" loading={cabangSaving} className="bg-emerald-600 hover:bg-emerald-700 text-white">
+              <Building className="w-4 h-4 mr-1" /> Simpan Penyerahan Cabang
             </Button>
           </div>
         </form>

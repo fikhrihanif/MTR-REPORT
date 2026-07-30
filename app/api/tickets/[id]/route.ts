@@ -43,20 +43,35 @@ export async function PATCH(req: Request, { params }: Params) {
   }
 
   const body = await req.json().catch(() => null);
+  const activityText = optStr(body?.activityText);
 
-  const updated = await prisma.ticket.update({
-    where: { id },
-    data: {
-      jenisGangguan: optStr(body?.jenisGangguan) ?? undefined,
-      sumberPenyebab: optStr(body?.sumberPenyebab) ?? undefined,
-      metodePenanganan: optStr(body?.metodePenanganan) ?? undefined,
-      keterangan: optStr(body?.keterangan),
-      wsTglKeVendor: body?.wsTglKeVendor ? new Date(body.wsTglKeVendor) : null,
-      wsVendor: optStr(body?.wsVendor),
-      wsTglSelesaiVendor: body?.wsTglSelesaiVendor ? new Date(body.wsTglSelesaiVendor) : null,
-      wsTglKembaliKeCabang: body?.wsTglKembaliKeCabang ? new Date(body.wsTglKembaliKeCabang) : null,
-      wsPicTerima: optStr(body?.wsPicTerima),
-    },
+  const updated = await prisma.$transaction(async (tx) => {
+    const t = await tx.ticket.update({
+      where: { id },
+      data: {
+        jenisGangguan: optStr(body?.jenisGangguan) ?? undefined,
+        sumberPenyebab: optStr(body?.sumberPenyebab) ?? undefined,
+        metodePenanganan: optStr(body?.metodePenanganan) ?? undefined,
+        keterangan: body?.keterangan !== undefined ? optStr(body?.keterangan) : undefined,
+        wsTglKeVendor: body?.wsTglKeVendor !== undefined ? (body.wsTglKeVendor ? new Date(body.wsTglKeVendor) : null) : undefined,
+        wsVendor: body?.wsVendor !== undefined ? optStr(body?.wsVendor) : undefined,
+        wsTglSelesaiVendor: body?.wsTglSelesaiVendor !== undefined ? (body.wsTglSelesaiVendor ? new Date(body.wsTglSelesaiVendor) : null) : undefined,
+        wsTglKembaliKeCabang: body?.wsTglKembaliKeCabang !== undefined ? (body.wsTglKembaliKeCabang ? new Date(body.wsTglKembaliKeCabang) : null) : undefined,
+        wsPicTerima: body?.wsPicTerima !== undefined ? optStr(body?.wsPicTerima) : undefined,
+      },
+    });
+
+    if (activityText) {
+      await tx.ticketActivity.create({
+        data: {
+          ticketId: id,
+          userId: session.sub,
+          teks: activityText,
+        },
+      });
+    }
+
+    return t;
   });
 
   return NextResponse.json({ item: { id: updated.id } });

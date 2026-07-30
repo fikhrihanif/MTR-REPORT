@@ -63,10 +63,10 @@ export const NAV_ITEMS: NavItem[] = [
     roles: ["user"],
   },
   {
-    label: "Rekap Laporan",
+    label: "Laporan",
     href: "/rekap-laporan",
     icon: FileBarChart2,
-    description: "Download rekap laporan workstation",
+    description: "Cetak Rekap Workstation (Excel) & Berita Acara (Word)",
   },
   {
     label: "Master Cabang",

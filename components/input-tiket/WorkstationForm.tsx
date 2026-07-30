@@ -46,18 +46,18 @@ const DAFTAR_CABANG = [
 ];
 
 const MEREK_KOMPUTER_LIST = ["Lenovo", "HP", "Dell", "Acer", "Asus", "Apple", "Fujitsu", "Lainnya (Ketik Manual)"];
-const MEREK_EDC_LIST = ["Ingenico", "Verifone", "Pax", "Sunmi", "MoreFun", "Castle", "Lainnya (Ketik Manual)"];
 
 type CpTipe = "pic" | "wag";
 type JenisPerangkat = "komputer" | "edc";
 type TipeKomputer = "aio" | "desktop" | "laptop" | "mini_pc";
-
 interface WorkstationFormProps {
   onSuccess?: () => void;
 }
 
 export function WorkstationForm({ onSuccess }: WorkstationFormProps) {
   const [daftarCabang, setDaftarCabang] = useState<string[]>([]);
+  const [merekKomputerList, setMerekKomputerList] = useState<string[]>(MEREK_KOMPUTER_LIST);
+  const [merekEdcList, setMerekEdcList] = useState<string[]>(["Ingenico", "Verifone", "Pax", "Sunmi", "MoreFun", "Castle", "Lainnya (Ketik Manual)"]);
 
   useEffect(() => {
     fetch("/api/workstation")
@@ -73,6 +73,18 @@ export function WorkstationForm({ onSuccess }: WorkstationFormProps) {
         console.error("Gagal memuat cabang:", err);
         setDaftarCabang(DAFTAR_CABANG);
       });
+
+    fetch("/api/master-options")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.merekKomputer && Array.isArray(data.merekKomputer)) {
+          setMerekKomputerList([...data.merekKomputer, "Lainnya (Ketik Manual)"]);
+        }
+        if (data.merekEdc && Array.isArray(data.merekEdc)) {
+          setMerekEdcList([...data.merekEdc, "Lainnya (Ketik Manual)"]);
+        }
+      })
+      .catch((err) => console.error("Gagal memuat master options:", err));
   }, []);
 
   // Perangkat & Merek
@@ -91,10 +103,10 @@ export function WorkstationForm({ onSuccess }: WorkstationFormProps) {
   const [wsKerusakan, setWsKerusakan] = useState("");
 
   // Field Tiket/CP & Kegiatan
-  const [cpTipe, setCpTipe] = useState<CpTipe>("pic");
+  const [cpTipe] = useState<CpTipe>("pic");
   const [cpNama, setCpNama] = useState("");
   const [cpTelp, setCpTelp] = useState("");
-  const [kegiatan, setKegiatan] = useState("");
+  const [kegiatan, setKegiatan] = useState("Menerima Komputer");
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -112,19 +124,18 @@ export function WorkstationForm({ onSuccess }: WorkstationFormProps) {
     setWsKelengkapan("");
     setWsSnKomputer("");
     setWsKerusakan("");
-    setCpTipe("pic");
     setCpNama("");
     setCpTelp("");
-    setKegiatan("");
+    setKegiatan("Menerima Komputer");
     setError("");
   }
 
   // Hitung Merek Komputer final string
   function getFormattedMerek(): string {
-    if (jenisPerangkat === "edc") {
-      return "[EDC]";
-    }
     const brand = merekPilihan === "Lainnya (Ketik Manual)" ? merekCustom.trim() : merekPilihan.trim();
+    if (jenisPerangkat === "edc") {
+      return brand ? `[EDC] ${brand}` : "[EDC]";
+    }
     const tipeLabel =
       tipeKomputer === "aio"
         ? "AIO"
@@ -203,8 +214,6 @@ export function WorkstationForm({ onSuccess }: WorkstationFormProps) {
     }
   }
 
-  const merekOptions = jenisPerangkat === "komputer" ? MEREK_KOMPUTER_LIST : MEREK_EDC_LIST;
-
   return (
     <div className="space-y-4">
       <Modal
@@ -246,6 +255,7 @@ export function WorkstationForm({ onSuccess }: WorkstationFormProps) {
                 onClick={() => {
                   setJenisPerangkat("komputer");
                   setMerekPilihan("");
+                  setKegiatan("Menerima Komputer");
                 }}
                 className={`flex items-center gap-3 p-3.5 rounded-xl border-2 transition-all text-left ${
                   jenisPerangkat === "komputer"
@@ -267,6 +277,7 @@ export function WorkstationForm({ onSuccess }: WorkstationFormProps) {
                 onClick={() => {
                   setJenisPerangkat("edc");
                   setMerekPilihan("");
+                  setKegiatan("Menerima EDC");
                 }}
                 className={`flex items-center gap-3 p-3.5 rounded-xl border-2 transition-all text-left ${
                   jenisPerangkat === "edc"
@@ -360,36 +371,34 @@ export function WorkstationForm({ onSuccess }: WorkstationFormProps) {
               placeholder="cth: SR/00/XX/XXX/00-2026"
             />
 
-            {/* Merek Select (Hanya untuk Komputer) */}
-            {jenisPerangkat === "komputer" && (
-              <div className="flex flex-col gap-1">
-                <Select
-                  label="Merek Komputer"
-                  required
-                  value={merekPilihan}
-                  onChange={(e) => setMerekPilihan(e.target.value)}
-                >
-                  <option value="">— Pilih Merek —</option>
-                  {MEREK_KOMPUTER_LIST.map((merek) => (
-                    <option key={merek} value={merek}>
-                      {merek}
-                    </option>
-                  ))}
-                </Select>
+            {/* Merek Select (Komputer atau EDC) */}
+            <div className="flex flex-col gap-1">
+              <Select
+                label={jenisPerangkat === "komputer" ? "Merek Komputer" : "Merek Mesin EDC (opsional)"}
+                required={jenisPerangkat === "komputer"}
+                value={merekPilihan}
+                onChange={(e) => setMerekPilihan(e.target.value)}
+              >
+                <option value="">— Pilih Merek —</option>
+                {(jenisPerangkat === "komputer" ? merekKomputerList : merekEdcList).map((merek) => (
+                  <option key={merek} value={merek}>
+                    {merek}
+                  </option>
+                ))}
+              </Select>
 
-                {merekPilihan === "Lainnya (Ketik Manual)" && (
-                  <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="mt-1">
-                    <Input
-                      label=""
-                      required
-                      placeholder="Tuliskan nama merek perangkat..."
-                      value={merekCustom}
-                      onChange={(e) => setMerekCustom(e.target.value)}
-                    />
-                  </motion.div>
-                )}
-              </div>
-            )}
+              {merekPilihan === "Lainnya (Ketik Manual)" && (
+                <motion.div initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="mt-1">
+                  <Input
+                    label=""
+                    required
+                    placeholder="Tuliskan nama merek perangkat..."
+                    value={merekCustom}
+                    onChange={(e) => setMerekCustom(e.target.value)}
+                  />
+                </motion.div>
+              )}
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -441,54 +450,23 @@ export function WorkstationForm({ onSuccess }: WorkstationFormProps) {
           {/* Contact Person */}
           <div>
             <label className="text-sm font-medium text-gray-700">
-              Contact Person <span className="text-red-500">*</span>
+              Informasi Contact Person (PIC) <span className="text-red-500">*</span>
             </label>
-            <div className="mt-1.5 flex gap-4">
-              {([
-                ["pic", "No PIC"],
-                ["wag", "WAG (WhatsApp Group)"],
-              ] as [CpTipe, string][]).map(([val, label]) => (
-                <label
-                  key={val}
-                  className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer"
-                >
-                  <input
-                    type="radio"
-                    name="cpTipe"
-                    checked={cpTipe === val}
-                    onChange={() => setCpTipe(val)}
-                    className="accent-primary"
-                  />
-                  {label}
-                </label>
-              ))}
-            </div>
-            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {cpTipe === "pic" ? (
-                <>
-                  <Input
-                    label="Nama PIC"
-                    required
-                    value={cpNama}
-                    onChange={(e) => setCpNama(e.target.value)}
-                  />
-                  <Input
-                    label="Nomor Telepon"
-                    required
-                    value={cpTelp}
-                    onChange={(e) => setCpTelp(e.target.value)}
-                    placeholder="08xxxxxxxxxx"
-                  />
-                </>
-              ) : (
-                <Input
-                  label="Nama WAG"
-                  required
-                  value={cpNama}
-                  onChange={(e) => setCpNama(e.target.value)}
-                  placeholder="cth. WAG IT Support"
-                />
-              )}
+            <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Input
+                label="Nama PIC"
+                required
+                value={cpNama}
+                onChange={(e) => setCpNama(e.target.value)}
+                placeholder="Nama penanggung jawab cabang..."
+              />
+              <Input
+                label="Nomor Telepon"
+                required
+                value={cpTelp}
+                onChange={(e) => setCpTelp(e.target.value)}
+                placeholder="08xxxxxxxxxx"
+              />
             </div>
           </div>
 
