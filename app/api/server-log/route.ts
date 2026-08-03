@@ -72,7 +72,20 @@ export async function GET(req: Request) {
     const logs = await prisma.serverAccessLog.findMany({
       where,
       orderBy: { waktuAkses: "desc" },
-      include: {
+      select: {
+        id: true,
+        namaOrang: true,
+        instansi: true,
+        namaPic: true,
+        keperluan: true,
+        jenisAkses: true,
+        waktuAkses: true,
+        waktuKeluar: true,
+        fotoUrl: true,
+        ttdUrl: true,
+        statusApproval: true,
+        approvedBy: true,
+        createdAt: true,
         pencatat: { select: { id: true, nama: true, username: true } },
         approver: { select: { id: true, nama: true, username: true } },
       },
@@ -88,18 +101,12 @@ export async function GET(req: Request) {
   }
 }
 
-/** POST /api/server-log — tambah log akses server */
+/** POST /api/server-log — pencatatan tamu oleh Supervisi / IT Support */
 export async function POST(req: Request) {
   try {
     const session = await getSession();
     if (!session) {
       return NextResponse.json({ error: "Tidak terautentikasi." }, { status: 401 });
-    }
-    if (session.role === "supervisi") {
-      return NextResponse.json(
-        { error: "Supervisi tidak dapat mencatat log server." },
-        { status: 403 }
-      );
     }
 
     let body: Record<string, unknown> | null = null;
@@ -114,15 +121,14 @@ export async function POST(req: Request) {
     const namaPic = typeof body?.namaPic === "string" ? body.namaPic.trim() : "";
     const keperluan = typeof body?.keperluan === "string" ? body.keperluan.trim() || null : null;
     const fotoUrl = typeof body?.fotoUrl === "string" ? body.fotoUrl.trim() || null : null;
+    const ttdUrl = typeof body?.ttdUrl === "string" ? body.ttdUrl.trim() || null : null;
+    const isPreRegister = Boolean(body?.isPreRegister) || session.role === "supervisi";
 
     if (!namaOrang) {
-      return NextResponse.json({ error: "Nama orang wajib diisi." }, { status: 400 });
+      return NextResponse.json({ error: "Nama orang / tamu wajib diisi." }, { status: 400 });
     }
     if (!instansi) {
       return NextResponse.json({ error: "Nama instansi wajib diisi." }, { status: 400 });
-    }
-    if (!namaPic) {
-      return NextResponse.json({ error: "Nama PIC wajib diisi." }, { status: 400 });
     }
 
     const dbUser = await prisma.user.findFirst({
@@ -147,10 +153,24 @@ export async function POST(req: Request) {
         jenisAkses: "masuk",
         waktuAkses: new Date(),
         fotoUrl,
+        ttdUrl,
         catatanOleh: dbUser.id,
-        statusApproval: "pending",
+        statusApproval: isPreRegister ? "pre_registered" : "pending",
       },
-      include: {
+      select: {
+        id: true,
+        namaOrang: true,
+        instansi: true,
+        namaPic: true,
+        keperluan: true,
+        jenisAkses: true,
+        waktuAkses: true,
+        waktuKeluar: true,
+        fotoUrl: true,
+        ttdUrl: true,
+        statusApproval: true,
+        approvedBy: true,
+        createdAt: true,
         pencatat: { select: { id: true, nama: true, username: true } },
         approver: { select: { id: true, nama: true, username: true } },
       },
@@ -196,12 +216,6 @@ export async function PATCH(req: Request) {
     let updatedData: Record<string, unknown> = {};
 
     if (action === "exit") {
-      if (session.role === "supervisi") {
-        return NextResponse.json(
-          { error: "Supervisi tidak dapat mengedit waktu keluar log." },
-          { status: 403 }
-        );
-      }
       if (existingLog.waktuKeluar) {
         return NextResponse.json({ error: "Waktu keluar sudah terekam." }, { status: 400 });
       }
@@ -217,6 +231,18 @@ export async function PATCH(req: Request) {
         statusApproval: "approved",
         approvedBy: session.sub,
       };
+    } else if (action === "edit") {
+      if (session.role !== "supervisi" && session.role !== "superadmin") {
+        return NextResponse.json(
+          { error: "Hanya supervisi atau superadmin yang dapat mengubah data." },
+          { status: 403 }
+        );
+      }
+      const namaOrang = typeof body?.namaOrang === "string" ? body.namaOrang.trim() : existingLog.namaOrang;
+      const instansi = typeof body?.instansi === "string" ? body.instansi.trim() : existingLog.instansi;
+      const namaPic = typeof body?.namaPic === "string" ? body.namaPic.trim() : existingLog.namaPic;
+      const keperluan = typeof body?.keperluan === "string" ? body.keperluan.trim() : existingLog.keperluan;
+      updatedData = { namaOrang, instansi, namaPic, keperluan };
     } else {
       return NextResponse.json({ error: "Aksi tidak dikenali." }, { status: 400 });
     }
@@ -237,5 +263,39 @@ export async function PATCH(req: Request) {
       { error: "Terjadi kesalahan pada server saat memperbarui log." },
       { status: 500 }
     );
+  }
+}
+
+/** DELETE /api/server-log — hapus log akses (Supervisi / Superadmin) */
+export async function DELETE(req: Request) {
+  try {
+    const session = await getSession();
+    if (!session) {
+      return NextResponse.json({ error: "Tidak terautentikasi." }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+    if (!id) {
+      return NextResponse.json({ error: "ID log wajib disertakan." }, { status: 400 });
+    }
+
+    const existingLog = await prisma.serverAccessLog.findUnique({ where: { id } });
+    if (!existingLog) {
+      return NextResponse.json({ error: "Data log tidak ditemukan." }, { status: 404 });
+    }
+
+    if (existingLog.statusApproval === "approved") {
+      return NextResponse.json(
+        { error: "Data log server yang sudah disetujui (Approved) bersifat permanen dan tidak dapat dihapus." },
+        { status: 400 }
+      );
+    }
+
+    await prisma.serverAccessLog.delete({ where: { id } });
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error("[DELETE /api/server-log]", err);
+    return NextResponse.json({ error: "Gagal menghapus log." }, { status: 500 });
   }
 }

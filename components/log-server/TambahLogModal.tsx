@@ -164,6 +164,7 @@ export interface ServerLog {
   waktuAkses: string;
   waktuKeluar: string | null;
   fotoUrl: string | null;
+  ttdUrl?: string | null;
   statusApproval: string;
   approvedBy: string | null;
   createdAt: string;

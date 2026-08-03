@@ -1,16 +1,17 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, RefreshCw, Database, CalendarRange } from "lucide-react";
+import { RefreshCw, CalendarRange, Database, Users, Download, ChevronLeft, ChevronRight, X, BarChart2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/cn";
-import { SummaryCards } from "./SummaryCards";
 import { LogServerTable } from "./LogServerTable";
-import { TambahLogModal, type ServerLog } from "./TambahLogModal";
+import { LogServerStatistik } from "./LogServerStatistik";
+import { DataPengunjungCrudModal } from "./DataPengunjungCrudModal";
+import type { ServerLog } from "./TambahLogModal";
 
-type FilterType = "harian" | "mingguan" | "bulanan" | "semua" | "custom";
+type FilterType = "semua" | "custom" | "statistik";
 
 function getLocalDateString(date: Date) {
   const yyyy = date.getFullYear();
@@ -25,25 +26,33 @@ interface LogServerClientProps {
   currentUserId: string;
 }
 
+const ITEMS_PER_PAGE = 10;
+
 export function LogServerClient({
-  currentUserNama,
   currentUserRole,
 }: LogServerClientProps) {
-  const [filter, setFilter] = useState<FilterType>("harian");
+  const [filter, setFilter] = useState<FilterType>("semua");
+  const [showDateRange, setShowDateRange] = useState(false);
   const [logs, setLogs] = useState<ServerLog[]>([]);
   const [loading, setLoading] = useState(true);
-  const [modalOpen, setModalOpen] = useState(false);
+  const [dataPengunjungModalOpen, setDataPengunjungModalOpen] = useState(false);
   const [lastRefresh, setLastRefresh] = useState<Date>(new Date());
+  const [exporting, setExporting] = useState(false);
 
-  const [periodDropdownOpen, setPeriodDropdownOpen] = useState(false);
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Notification Toast state (Auto dismiss after 2s)
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
+
+  const datePickerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  // State untuk filter rentang waktu custom
+  // State filter rentang waktu custom
   const [startDate, setStartDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() - 7);
@@ -51,11 +60,14 @@ export function LogServerClient({
   });
   const [endDate, setEndDate] = useState(() => getLocalDateString(new Date()));
 
+  // Fetch log dengan JEDA TEPAT 0.5 DETIK (500ms) untuk efek refresh yang cepat & mulus
   const fetchLogs = useCallback(async (f: FilterType, start?: string, end?: string) => {
     setLoading(true);
+    const startTime = Date.now();
     try {
-      let url = `/api/server-log?filter=${f}`;
-      if (f === "custom" && start && end) {
+      const targetFilter = f === "statistik" ? "semua" : f;
+      let url = `/api/server-log?filter=${targetFilter}`;
+      if (targetFilter === "custom" && start && end) {
         url += `&startDate=${start}&endDate=${end}`;
       }
       const res = await fetch(url, { cache: "no-store" });
@@ -63,35 +75,67 @@ export function LogServerClient({
       const data = await res.json();
       setLogs(data.logs ?? []);
       setLastRefresh(new Date());
+      setCurrentPage(1);
     } catch {
       // tetap gunakan data lama jika error
     } finally {
+      // Jeda 0.5 detik (500ms)
+      const elapsed = Date.now() - startTime;
+      if (elapsed < 500) {
+        await new Promise((resolve) => setTimeout(resolve, 500 - elapsed));
+      }
       setLoading(false);
     }
   }, []);
 
-  // Fetch log ketika filter berubah
   useEffect(() => {
     fetchLogs(filter, startDate, endDate);
   }, [filter, startDate, endDate, fetchLogs]);
 
+  // Click outside to close date picker container
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (datePickerRef.current && !datePickerRef.current.contains(e.target as Node)) {
+        if (filter !== "custom") {
+          setShowDateRange(false);
+        }
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [filter]);
+
   function handleFilterChange(f: FilterType) {
-    if (f === filter) return;
+    if (f === filter && f !== "custom") return;
     setFilter(f);
+    if (f === "custom") {
+      setShowDateRange(true);
+    } else {
+      setShowDateRange(false);
+    }
+  }
+
+  function toggleDateRange() {
+    if (showDateRange) {
+      setShowDateRange(false);
+      setFilter("semua");
+    } else {
+      setShowDateRange(true);
+      setFilter("custom");
+    }
   }
 
   function showToast(msg: string) {
     setToastMessage(msg);
-    // Auto-dismiss after 4 seconds
     setTimeout(() => {
       setToastMessage((prev) => (prev === msg ? null : prev));
-    }, 4000);
+    }, 2000); // Auto dismiss 2s
   }
 
   function handleLogAdded(log: ServerLog) {
     setLogs((prev) => [log, ...prev]);
     setLastRefresh(new Date());
-    showToast("Log akses berhasil ditambahkan!");
+    showToast("Data pengunjung berhasil disimpan ke peranti!");
   }
 
   // Aksi Keluar (Exit)
@@ -134,311 +178,281 @@ export function LogServerClient({
     }
   }
 
-  const getPeriodBanner = () => {
-    if (!mounted) return "Menampilkan data...";
-    const today = new Date();
-    const options: Intl.DateTimeFormatOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-    const todayStr = today.toLocaleDateString('id-ID', options);
-    
-    if (filter === "harian") {
-      return `Menampilkan Log Akses Hari Ini — ${todayStr}`;
+  // Export Data Log Server (Warna Utama Primary + Micro Animation)
+  async function handleExportExcel() {
+    setExporting(true);
+    try {
+      let exportUrl = "/api/rekap/log-server";
+      if (filter === "custom" && startDate && endDate) {
+        exportUrl += `?dari=${startDate}&sampai=${endDate}`;
+      }
+      const res = await fetch(exportUrl);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert(err.error ?? "Gagal mengekspor laporan.");
+        return;
+      }
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objUrl;
+      a.download = filter === "custom" ? `REKAP_LOG_SERVER_${startDate}_sd_${endDate}.xlsx` : `REKAP_LOG_SERVER_SEMUA.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(objUrl);
+      showToast("Data log server berhasil diunduh!");
+    } catch {
+      alert("Terjadi kesalahan saat mengunduh berkas.");
+    } finally {
+      setExporting(false);
     }
-    if (filter === "mingguan") {
-      const start = new Date();
-      const day = start.getDay();
-      const diff = start.getDate() - day + (day === 0 ? -6 : 1);
-      start.setDate(diff);
-      const end = new Date(start);
-      end.setDate(start.getDate() + 6);
-      
-      const startStr = start.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
-      const endStr = end.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-      return `Menampilkan Log Akses Minggu Ini — ${startStr} s.d ${endStr}`;
-    }
-    if (filter === "bulanan") {
-      const monthName = today.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
-      return `Menampilkan Log Akses Bulan Ini — ${monthName}`;
-    }
-    if (filter === "custom") {
-      const formatLocalStr = (dStr: string) => {
-        const d = new Date(dStr);
-        if (isNaN(d.getTime())) return dStr;
-        return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
-      };
-      return `Menampilkan Rentang Waktu — ${formatLocalStr(startDate)} s.d ${formatLocalStr(endDate)}`;
-    }
-    return `Menampilkan Seluruh Riwayat Akses Server Room`;
-  };
+  }
 
   const formatRefreshTime = (d: Date) => {
     if (!mounted) return "--:--:--";
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}:${String(d.getSeconds()).padStart(2, "0")}`;
   };
 
+  // Log pre-registered (antrean device) HANYA tampil di device kiosk & tab Antrean Device, tidak langsung masuk ke tabel utama sebelum foto & ttd lengkap
+  const completedLogs = useMemo(() => {
+    return logs.filter((l) => l.statusApproval !== "pre_registered");
+  }, [logs]);
+
+  // Data Pagination Math
+  const totalItems = completedLogs.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / ITEMS_PER_PAGE));
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const endIndex = Math.min(startIndex + ITEMS_PER_PAGE, totalItems);
+  const paginatedLogs = completedLogs.slice(startIndex, endIndex);
+
   return (
     <div className="space-y-4">
-      {/* ── Toolbar ─────────────────────────────────────────────── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white border border-gray-100 rounded-2xl p-4 shadow-card">
-        {/* Tab Filter & Input Rentang Waktu */}
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-          <div className="flex items-center gap-1 bg-gray-50 border border-gray-200/50 rounded-xl p-1">
-            {/* Dropdown Harian / Mingguan Custom */}
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setPeriodDropdownOpen(!periodDropdownOpen)}
-                className={cn(
-                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold transition-all duration-150 outline-none border-0 cursor-pointer bg-transparent",
-                  filter === "harian" || filter === "mingguan" || filter === "bulanan"
-                    ? "bg-primary text-white shadow-sm"
-                    : "text-gray-500 hover:bg-surface-subtle hover:text-gray-800"
-                )}
+      
+      {/* ── BARIS TOOLBAR UTAMA (Standalone Filter Buttons & Motion Animations) ── */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-transparent py-1">
+        
+        {/* KIRI BAGAN: Standalone Filter Buttons (Rentang Waktu | Semua Data | Statistik) */}
+        <div className="flex items-center gap-2 flex-wrap" ref={datePickerRef}>
+          
+          {/* Tombol Standalone Filter Waktu */}
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.96 }}
+            type="button"
+            onClick={toggleDateRange}
+            className={cn(
+              "flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer border",
+              showDateRange || filter === "custom"
+                ? "bg-primary text-white border-primary shadow-sm"
+                : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+            )}
+          >
+            <CalendarRange className="w-3.5 h-3.5" />
+            <span>Filter Waktu</span>
+          </motion.button>
+
+          {/* Animasi Popup Date Picker (Keluar Dari Samping Filter) */}
+          <AnimatePresence>
+            {showDateRange && (
+              <motion.div
+                initial={{ opacity: 0, x: -12, scale: 0.95 }}
+                animate={{ opacity: 1, x: 0, scale: 1 }}
+                exit={{ opacity: 0, x: -12, scale: 0.95 }}
+                transition={{ duration: 0.2, ease: "easeOut" }}
+                className="flex items-center gap-2 bg-white border border-gray-300 rounded-xl px-3 py-1.5 shadow-sm text-xs"
               >
-                <span>
-                  {filter === "harian"
-                    ? "📅 Harian (Hari Ini)"
-                    : filter === "mingguan"
-                    ? "📅 Mingguan (Minggu Ini)"
-                    : "📅 Bulanan (Bulan Ini)"}
-                </span>
-                <motion.span
-                  animate={{ rotate: periodDropdownOpen ? 180 : 0 }}
-                  transition={{ duration: 0.15 }}
-                  className="inline-block text-[10px] ml-0.5"
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Mulai</span>
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => {
+                      setStartDate(e.target.value);
+                      setFilter("custom");
+                    }}
+                    className="text-xs bg-transparent border-0 p-0 text-gray-800 font-semibold outline-none cursor-pointer"
+                  />
+                </div>
+                <span className="text-gray-300 font-bold">—</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] text-gray-400 font-bold uppercase">Akhir</span>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => {
+                      setEndDate(e.target.value);
+                      setFilter("custom");
+                    }}
+                    className="text-xs bg-transparent border-0 p-0 text-gray-800 font-semibold outline-none cursor-pointer"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDateRange(false);
+                    setFilter("semua");
+                  }}
+                  className="p-1 rounded-md text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors cursor-pointer ml-1"
+                  title="Tutup Filter Tanggal"
                 >
-                  ▼
-                </motion.span>
-              </button>
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
-              <AnimatePresence>
-                {periodDropdownOpen && (
-                  <>
-                    {/* Backdrop to close click outside */}
-                    <div className="fixed inset-0 z-40" onClick={() => setPeriodDropdownOpen(false)} />
-                    
-                    <motion.div
-                      initial={{ opacity: 0, y: 8, scale: 0.95 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 8, scale: 0.95 }}
-                      transition={{ duration: 0.15, ease: "easeOut" }}
-                      className="absolute left-0 mt-1.5 w-56 rounded-xl bg-white border border-gray-100 shadow-card-lg p-1.5 z-50 flex flex-col gap-1"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleFilterChange("harian");
-                          setPeriodDropdownOpen(false);
-                        }}
-                        className={cn(
-                          "w-full text-left px-3 py-2 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5",
-                          filter === "harian"
-                            ? "bg-primary-50 text-primary"
-                            : "text-gray-600 hover:bg-gray-50"
-                        )}
-                      >
-                        <span className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
-                        Harian (Hari Ini)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleFilterChange("mingguan");
-                          setPeriodDropdownOpen(false);
-                        }}
-                        className={cn(
-                          "w-full text-left px-3 py-2 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5",
-                          filter === "mingguan"
-                            ? "bg-primary-50 text-primary"
-                            : "text-gray-600 hover:bg-gray-50"
-                        )}
-                      >
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-                        Mingguan (Minggu Ini)
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleFilterChange("bulanan");
-                          setPeriodDropdownOpen(false);
-                        }}
-                        className={cn(
-                          "w-full text-left px-3 py-2 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5",
-                          filter === "bulanan"
-                            ? "bg-primary-50 text-primary"
-                            : "text-gray-600 hover:bg-gray-50"
-                        )}
-                      >
-                        <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
-                        Bulanan (Bulan Ini)
-                      </button>
-                    </motion.div>
-                  </>
-                )}
-              </AnimatePresence>
-            </div>
+          {/* Tombol Standalone Semua Data */}
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.96 }}
+            type="button"
+            onClick={() => handleFilterChange("semua")}
+            className={cn(
+              "flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer border",
+              filter === "semua" && !showDateRange
+                ? "bg-primary text-white border-primary shadow-sm"
+                : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+            )}
+          >
+            <Database className="w-3.5 h-3.5" />
+            <span>Semua Data</span>
+          </motion.button>
 
-            {/* Tab Rentang Waktu */}
-            <button
-              type="button"
-              onClick={() => handleFilterChange("custom")}
-              className={cn(
-                "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-150",
-                filter === "custom"
-                  ? "bg-primary text-white shadow-sm font-semibold"
-                  : "text-gray-500 hover:bg-surface-subtle hover:text-gray-800"
-              )}
-            >
-              <CalendarRange className="w-3.5 h-3.5" />
-              Rentang Waktu
-            </button>
+          {/* Tombol Standalone Statistik dengan Ikon BarChart2 */}
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.96 }}
+            type="button"
+            onClick={() => handleFilterChange("statistik")}
+            className={cn(
+              "flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer border",
+              filter === "statistik"
+                ? "bg-primary text-white border-primary shadow-sm"
+                : "bg-white text-gray-700 border-gray-300 hover:bg-gray-50"
+            )}
+          >
+            <BarChart2 className="w-3.5 h-3.5" />
+            <span>Statistik</span>
+          </motion.button>
 
-            {/* Tab Semua Data */}
-            <button
-              type="button"
-              onClick={() => handleFilterChange("semua")}
-              className={cn(
-                "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-150",
-                filter === "semua"
-                  ? "bg-primary text-white shadow-sm font-semibold"
-                  : "text-gray-500 hover:bg-surface-subtle hover:text-gray-800"
-              )}
-            >
-              <Database className="w-3.5 h-3.5" />
-              Semua Data
-            </button>
-          </div>
-
-          {/* Form Date Range untuk custom filter */}
-          {filter === "custom" && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="flex items-center gap-2 bg-gray-50 border border-gray-200 rounded-xl px-3 py-1.5"
-            >
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Mulai</span>
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="text-xs bg-transparent border-0 p-0 text-gray-700 font-semibold outline-none cursor-pointer"
-                />
-              </div>
-              <span className="text-gray-300 text-xs">—</span>
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Akhir</span>
-                <input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="text-xs bg-transparent border-0 p-0 text-gray-700 font-semibold outline-none cursor-pointer"
-                />
-              </div>
-            </motion.div>
-          )}
+          {/* Tombol Refresh dengan Animasi Menunggu Jeda 0.5s (500ms) */}
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.96 }}
+            type="button"
+            onClick={() => fetchLogs(filter, startDate, endDate)}
+            disabled={loading}
+            title={`Refresh data. Diperbarui: ${formatRefreshTime(lastRefresh)}`}
+            className="flex items-center gap-1.5 px-3 py-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 rounded-xl text-xs font-semibold shadow-xs transition-all cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={cn("w-3.5 h-3.5 text-primary transition-transform", loading && "animate-spin")} />
+            <span className="hidden sm:inline">{loading ? "Menunggu..." : "Refresh"}</span>
+          </motion.button>
         </div>
 
-        {/* Actions */}
-        <div className="flex items-center gap-2 justify-between md:justify-end w-full md:w-auto border-t md:border-t-0 pt-3 md:pt-0 border-gray-100">
-          <div className="flex items-center gap-2">
-            <p className="text-[11px] text-gray-400">
-              Diperbarui: {formatRefreshTime(lastRefresh)}
-            </p>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => fetchLogs(filter, startDate, endDate)}
-              loading={loading}
-              title="Refresh data"
-              className="!px-2.5 !py-1 text-xs"
-            >
-              <RefreshCw className="w-3.5 h-3.5" />
-              Refresh
-            </Button>
-          </div>
-          
-          {/* Hanya Petugas IT Support (user) dan Superadmin yang boleh mengisi log */}
-          {currentUserRole !== "supervisi" && (
+        {/* KANAN BAGAN: Action Buttons (Data Pengunjung & Export Data Primary) */}
+        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+          {/* Tombol "Data Pengunjung" (Dapat diakses oleh seluruh pengguna) */}
+          <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.96 }}>
             <Button
               size="sm"
-              onClick={() => setModalOpen(true)}
-              className="text-xs font-semibold"
+              onClick={() => setDataPengunjungModalOpen(true)}
+              className="text-xs font-bold bg-primary hover:bg-primary-dark"
             >
-              <Plus className="w-4 h-4" />
-              Tambah Log
+              <Users className="w-3.5 h-3.5 mr-1" />
+              Data Pengunjung
             </Button>
-          )}
+          </motion.div>
+
+          {/* Tombol Export Data */}
+          <motion.div whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.95 }}>
+            <Button
+              size="sm"
+              onClick={handleExportExcel}
+              loading={exporting}
+              className="text-xs font-bold bg-primary hover:bg-primary-dark text-white border-0 shadow-xs"
+            >
+              <Download className="w-3.5 h-3.5 mr-1" />
+              Export Data
+            </Button>
+          </motion.div>
         </div>
       </div>
 
-      {/* ── Period Banner ─────────────────────────────────────── */}
-      <motion.div
-        key={filter + startDate + endDate}
-        initial={{ opacity: 0, y: -4 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="flex items-center gap-2 px-4 py-2.5 bg-primary-50/50 border border-primary-100 rounded-xl text-primary text-xs font-semibold"
-      >
-        <span className="flex h-2 w-2 relative">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-          <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
-        </span>
-        {getPeriodBanner()}
-      </motion.div>
+      {/* ── CONTENT AREA: TABEL / STATISTIK ── */}
+      {filter === "statistik" ? (
+        <LogServerStatistik logs={logs} loading={loading} />
+      ) : (
+        /* BAGAN TABEL RIWAYAT AKSES UTAMA (Ukuran Konsisten & Tetap h-[540px]) */
+        <Card padding="none" className="border border-gray-200 shadow-md rounded-2xl overflow-hidden w-full bg-white flex flex-col justify-between h-[540px]">
+          <LogServerTable
+            logs={paginatedLogs}
+            loading={loading}
+            currentUserRole={currentUserRole}
+            onExit={handleExit}
+            onApprove={handleApprove}
+          />
 
-      {/* ── Summary Cards ───────────────────────────────────────── */}
-      <SummaryCards logs={logs} filter={filter} />
+          {/* FOOTER PAGINATION: Info Baris & Tombol Previous/Next */}
+          {!loading && totalItems > 0 && (
+            <div className="px-4 py-3 border-t border-gray-100 bg-gray-50/50 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+              {/* Info Kiri */}
+              <div className="text-gray-500 font-medium">
+                Menampilkan baris <span className="font-bold text-gray-900">{totalItems === 0 ? 0 : startIndex + 1}</span> - <span className="font-bold text-gray-900">{endIndex}</span> dari <span className="font-bold text-gray-900">{totalItems}</span> data
+              </div>
 
-      {/* ── Tabel ───────────────────────────────────────────────── */}
-      <Card padding="none">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100">
-          <div>
-            <h2 className="text-sm font-semibold text-gray-900">Riwayat Akses</h2>
-            <p className="text-xs text-gray-400 mt-0.5">
-              {loading
-                ? "Memuat..."
-                : `${logs.length} entri ditemukan — ${
-                    filter === "harian"
-                      ? "hari ini"
-                      : filter === "mingguan"
-                      ? "minggu ini"
-                      : filter === "bulanan"
-                      ? "bulan ini"
-                      : filter === "custom"
-                      ? `rentang waktu (${startDate} s.d ${endDate})`
-                      : "semua data"
-                  }`}
-            </p>
-          </div>
-          <span className="text-xs text-gray-300 hidden sm:block">
-            Login sebagai: <span className="text-gray-500 font-semibold">{currentUserNama} ({currentUserRole})</span>
-          </span>
-        </div>
-        <LogServerTable
-          logs={logs}
-          loading={loading}
-          currentUserRole={currentUserRole}
-          onExit={handleExit}
-          onApprove={handleApprove}
-        />
-      </Card>
+              {/* Tombol Kanan: Previous & Next */}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={currentPage <= 1}
+                  onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 font-semibold text-xs disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-100 transition-colors cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" /> Previous
+                </button>
 
-      {/* ── Modal ───────────────────────────────────────────────── */}
-      <TambahLogModal
-        open={modalOpen}
-        onClose={() => setModalOpen(false)}
-        onSuccess={handleLogAdded}
+                <span className="px-2 text-gray-500 font-semibold">
+                  {currentPage} / {totalPages}
+                </span>
+
+                <button
+                  type="button"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-700 font-semibold text-xs disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-100 transition-colors cursor-pointer"
+                >
+                  Next <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* Modal Data Pengunjung (Supervisi) */}
+      <DataPengunjungCrudModal
+        open={dataPengunjungModalOpen}
+        onClose={() => setDataPengunjungModalOpen(false)}
+        logs={logs}
+        onRefresh={async () => {
+          await fetchLogs(filter, startDate, endDate);
+        }}
+        onLogAdded={handleLogAdded}
+        onToast={showToast}
       />
 
-      {/* ── Toast Notification ──────────────────────────────────── */}
+      {/* Toast Notification Pop Up Animation (Warna Utama Biru Primary, Auto Turun Setelah 2 Detik) */}
       <AnimatePresence>
         {toastMessage && (
           <motion.div
-            initial={{ opacity: 0, y: 50, scale: 0.9 }}
+            initial={{ opacity: 0, y: 60, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.9 }}
-            className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 bg-green-600 border border-green-500/20 text-white px-4.5 py-3 rounded-2xl shadow-xl font-semibold text-sm"
+            exit={{ opacity: 0, y: 60, scale: 0.95 }}
+            transition={{ duration: 0.25, ease: "easeOut" }}
+            className="fixed bottom-6 right-6 z-50 bg-primary text-white px-6 py-3.5 rounded-2xl shadow-2xl font-bold text-xs border border-primary-dark tracking-wide"
           >
-            <span className="flex items-center justify-center w-5 h-5 rounded-full bg-white/25 text-white font-bold text-xs">✓</span>
             {toastMessage}
           </motion.div>
         )}

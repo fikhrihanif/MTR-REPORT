@@ -7,7 +7,7 @@ import {
 
 export function Table({ className, ...props }: HTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-gray-100 shadow-card">
+    <div className="w-full overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
       <table
         className={cn("w-full text-sm text-left border-collapse", className)}
         {...props}
@@ -65,7 +65,7 @@ export function Th({
   return (
     <th
       className={cn(
-        "px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap",
+        "px-3 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap",
         className
       )}
       {...props}
@@ -79,7 +79,7 @@ export function Td({
 }: TdHTMLAttributes<HTMLTableCellElement>) {
   return (
     <td
-      className={cn("px-4 py-3 text-gray-700 align-top", className)}
+      className={cn("px-3 py-3 text-gray-700 align-top", className)}
       {...props}
     />
   );

@@ -14,6 +14,13 @@
     @apply border-gray-200;
   }
 
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    background-color: #F4F6FA;
+  }
+
   body {
     @apply bg-surface-muted text-gray-900 font-sans antialiased;
   }

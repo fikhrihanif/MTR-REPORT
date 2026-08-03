@@ -56,6 +56,7 @@ model ServerAccessLog {
   waktuAkses     DateTime  @default(now()) @map("waktu_akses")
   waktuKeluar    DateTime? @map("waktu_keluar")
   fotoUrl        String?   @map("foto_url")
+  ttdUrl         String?   @map("ttd_url")
   catatanOleh    String    @map("catatan_oleh")
   statusApproval String    @default("pending") @map("status_approval") // "pending" | "approved" | "rejected"
   approvedBy     String?   @map("approved_by")

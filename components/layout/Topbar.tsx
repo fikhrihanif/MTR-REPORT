@@ -62,7 +62,7 @@ export function Topbar({ user }: { user: SessionUser }) {
     <header
       className={cn(
         "fixed top-0 right-0 z-20 flex items-center justify-between",
-        "px-6 bg-white border-b border-gray-200 shadow-sm"
+        "px-6 bg-surface-muted/95 backdrop-blur-md border-b border-gray-200/80 shadow-2xs"
       )}
       style={{
         left: "var(--sidebar-width)",
