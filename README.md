@@ -130,7 +130,7 @@ Copy-Item .env.example .env
 Edit file `.env`:
 
 ```env
-DATABASE_URL="postgresql://USER:PASSWORD@localhost:5432/mtr_report_db?schema=public"
+DATABASE_URL="postgresql://fq_user:fq_pass@localhost:5435/fq_report_db?schema=public"
 AUTH_SECRET="ganti-dengan-string-acak-minimum-32-karakter"
 ```
 
@@ -147,9 +147,9 @@ AUTH_SECRET="ganti-dengan-string-acak-minimum-32-karakter"
 
 ```sql
 -- Jalankan di psql atau pgAdmin
-CREATE DATABASE mtr_report_db;
-CREATE USER mtr_user WITH PASSWORD 'mtr_pass';
-GRANT ALL PRIVILEGES ON DATABASE mtr_report_db TO mtr_user;
+CREATE DATABASE fq_report_db;
+CREATE USER fq_user WITH PASSWORD 'fq_pass';
+GRANT ALL PRIVILEGES ON DATABASE fq_report_db TO fq_user;
 ```
 
 ### 5. Terapkan Migrasi Database
@@ -362,7 +362,7 @@ Karena image app standalone tidak menyertakan Prisma CLI, jalankan migrasi lewat
 docker run --rm \
   --network mtr-report_default \
   -v "$PWD":/app -w /app \
-  -e DATABASE_URL="postgresql://mtr_user:mtr_pass@db:5432/mtr_report_db?schema=public" \
+  -e DATABASE_URL="postgresql://fq_user:fq_pass@db:5432/fq_report_db?schema=public" \
   node:20-alpine \
   sh -c "npm ci && npx prisma migrate deploy && npx prisma db seed"
 ```
@@ -375,7 +375,7 @@ docker run --rm \
 docker compose up -d app
 ```
 
-Akses aplikasi di: **`http://<ip-server>:3000`**
+Akses aplikasi di: **`http://<ip-server>:3050`**
 
 Login: `superadmin` / `superadmin` → **segera ganti password!**
 
@@ -397,7 +397,7 @@ docker compose up -d
 docker run --rm \
   --network mtr-report_default \
   -v "$PWD":/app -w /app \
-  -e DATABASE_URL="postgresql://mtr_user:mtr_pass@db:5432/mtr_report_db?schema=public" \
+  -e DATABASE_URL="postgresql://fq_user:fq_pass@db:5432/fq_report_db?schema=public" \
   node:20-alpine \
   sh -c "npm ci && npx prisma migrate deploy"
 ```
