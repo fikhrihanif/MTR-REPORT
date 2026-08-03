@@ -362,7 +362,7 @@ Karena image app standalone tidak menyertakan Prisma CLI, jalankan migrasi lewat
 docker run --rm \
   --network mtr-report_default \
   -v "$PWD":/app -w /app \
-  -e DATABASE_URL="postgresql://fq_user:fq_pass@db:5432/fq_report_db?schema=public" \
+  -e DATABASE_URL="postgresql://fq_user:fq_pass@db:5435/fq_report_db?schema=public" \
   node:20-alpine \
   sh -c "npm ci && npx prisma migrate deploy && npx prisma db seed"
 ```
@@ -397,7 +397,7 @@ docker compose up -d
 docker run --rm \
   --network mtr-report_default \
   -v "$PWD":/app -w /app \
-  -e DATABASE_URL="postgresql://fq_user:fq_pass@db:5432/fq_report_db?schema=public" \
+  -e DATABASE_URL="postgresql://fq_user:fq_pass@db:5435/fq_report_db?schema=public" \
   node:20-alpine \
   sh -c "npm ci && npx prisma migrate deploy"
 ```

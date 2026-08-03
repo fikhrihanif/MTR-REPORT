@@ -3,6 +3,7 @@ services:
     image: postgres:16-alpine
     container_name: fq_db
     restart: unless-stopped
+    command: ["postgres", "-p", "5435"]
     environment:
       POSTGRES_USER: fq_user
       POSTGRES_PASSWORD: fq_pass
@@ -10,9 +11,9 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
     ports:
-      - "5435:5432"
+      - "5435:5435"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U fq_user -d fq_report_db"]
+      test: ["CMD-SHELL", "pg_isready -U fq_user -d fq_report_db -p 5435"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -27,14 +28,15 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: "postgresql://fq_user:fq_pass@db:5432/fq_report_db?schema=public"
+      DATABASE_URL: "postgresql://fq_user:fq_pass@db:5435/fq_report_db?schema=public"
       AUTH_SECRET: "change-this-secret-in-production"
       NODE_ENV: "production"
+      PORT: "3050"
       # Token bot Telegram (dari @BotFather) — dipakai polling handler /start & /id
       # serta notifikasi. Diisi dari env host: `export TELEGRAM_BOT_TOKEN=...`.
       TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
     ports:
-      - "3050:3000"
+      - "3050:3050"
     volumes:
       - ./public:/app/public
 
