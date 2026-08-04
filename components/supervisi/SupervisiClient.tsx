@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, ShieldCheck, CheckCircle2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Loader2, ShieldCheck, CheckCircle2, FileText } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -23,6 +24,7 @@ interface Props {
 }
 
 export function SupervisiClient({ initialTickets }: Props) {
+  const router = useRouter();
   const [tickets, setTickets] = useState<TicketListItem[]>(initialTickets);
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
   const [selectedTicket, setSelectedTicket] = useState<TicketDetail | null>(null);
@@ -224,6 +226,13 @@ export function SupervisiClient({ initialTickets }: Props) {
 
               {/* Action Buttons */}
               <div className="flex justify-end gap-2 border-t border-gray-100 pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => router.push(`/daily-monitoring/${selectedTicket.id}`)}
+                >
+                  <FileText className="w-4 h-4 mr-1 text-primary" /> Lihat Detail & Kronologi
+                </Button>
                 <Button
                   variant="secondary"
                   onClick={() => {

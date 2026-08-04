@@ -4,7 +4,7 @@ import type { Role } from "@/lib/roles";
 const RESTRICTED: { prefix: string; roles: Role[] }[] = [
   // Super Admin tidak open/track tiket gangguan (PRD §2) — hanya petugas.
   // Supervisi tidak boleh akses halaman User (PRD revisi §5).
-  { prefix: "/daily-monitoring", roles: ["user"] },
+  { prefix: "/daily-monitoring", roles: ["user", "supervisi", "superadmin"] },
   { prefix: "/open-tiket", roles: ["user"] },
   { prefix: "/input-tiket", roles: ["user"] },
   { prefix: "/data-atm", roles: ["superadmin", "user"] },

@@ -47,8 +47,8 @@ export function TicketDetailClient({
 
   const canMutate =
     !readOnly &&
-    role !== "supervisi" &&
-    (role === "superadmin" || ticket.ownerId === currentUserId);
+    role === "user" &&
+    (ticket.ownerId === currentUserId || !ticket.ownerId);
 
   const isSelesai = ticket.status === "selesai";
 
@@ -273,17 +273,34 @@ export function TicketDetailClient({
     }
   }
 
+  const handleBack = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push(backHref);
+    }
+  };
+
   return (
     <div className="space-y-5">
       {/* Header back link */}
       <div>
         <button
-          onClick={() => router.push(backHref)}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-800 transition-colors"
+          onClick={handleBack}
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 hover:text-gray-800 transition-colors cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" /> {backLabel}
         </button>
       </div>
+
+      {role === "supervisi" && (
+        <div className="flex items-center gap-2 bg-blue-50 text-blue-700 text-xs font-medium px-4 py-2.5 rounded-lg border border-blue-200 shadow-sm">
+          <Info className="w-4 h-4 shrink-0 text-blue-600" />
+          <span>
+            <strong>Mode Supervisi (Read-Only):</strong> Anda sedang melihat rincian detail dan kronologi penanganan tiket ini. Modifikasi data hanya dapat dilakukan oleh IT Support.
+          </span>
+        </div>
+      )}
 
       {/* Rincian tiket utama */}
       <Card padding="lg">

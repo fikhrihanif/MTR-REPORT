@@ -73,7 +73,7 @@ export default async function MasterCabangPage() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="page-title">Master Cabang Workstation</h1>
+        <h1 className="page-title">Master</h1>
         <p className="page-subtitle">
           Kelola data master cabang Bank Nagari untuk referensi penginputan tiket workstation (CRUD).
         </p>

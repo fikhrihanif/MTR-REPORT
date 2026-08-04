@@ -40,7 +40,7 @@ export const NAV_ITEMS: NavItem[] = [
     href: "/daily-monitoring",
     icon: Activity,
     description: "Semua tiket workstation aktif",
-    roles: ["user"],
+    roles: ["user", "supervisi"],
   },
   {
     label: "Weekly Monitoring",
@@ -69,7 +69,7 @@ export const NAV_ITEMS: NavItem[] = [
     description: "Cetak Rekap Workstation (Excel) & Berita Acara (Word)",
   },
   {
-    label: "Master Cabang",
+    label: "Master",
     href: "/master-cabang",
     icon: MapPin,
     description: "Master data cabang Bank Nagari",

@@ -25,10 +25,9 @@ export async function POST(_req: Request, { params }: Params) {
     return NextResponse.json({ error: "Tiket tidak ditemukan." }, { status: 404 });
   }
 
-  // Hak menutup: superadmin atau owner tiket (IT support)
+  // Hak menutup: hanya owner tiket (Petugas IT Support)
   const isOwner = ticket.ownerUserId === session.sub;
-  const isSuper = session.role === "superadmin";
-  if (!isSuper && !isOwner) {
+  if (session.role !== "user" || !isOwner) {
     return NextResponse.json(
       { error: "Anda tidak berhak untuk menyelesaikan tiket ini." },
       { status: 403 }
