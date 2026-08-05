@@ -1,3 +1,5 @@
+name: fq_report_project
+
 services:
   db:
     image: postgres:16-alpine
@@ -8,7 +10,7 @@ services:
       POSTGRES_PASSWORD: fq_pass
       POSTGRES_DB: fq_report_db
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - fq_postgres_data:/var/lib/postgresql/data
     ports:
       - "5435:5432"
     healthcheck:
@@ -39,4 +41,5 @@ services:
       - ./public:/app/public
 
 volumes:
-  postgres_data:
+  fq_postgres_data:
+
