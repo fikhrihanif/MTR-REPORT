@@ -70,7 +70,7 @@ export async function buildWorkstationWorkbook(
   logoPath?: string
 ): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "mtr-Report";
+  wb.creator = "fq-Report";
   wb.created = new Date();
 
   const ws = wb.addWorksheet("Rekap Workstation", {
