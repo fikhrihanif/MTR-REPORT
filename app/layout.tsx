@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
     // — pakai ikon default, nilai asli tetap kepakai saat runtime normal.
   }
   return {
-    title: "fq-Report — Bank Nagari",
+    title: "ITS — Bank Nagari",
     description: "Sistem Monitoring & Tiket Gangguan ATM Bank Nagari",
     icons: { icon: [{ url: icon, type: iconType(icon) }] },
   };

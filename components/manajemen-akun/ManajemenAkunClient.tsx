@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import {
   UserPlus,
   CheckCircle2,
@@ -68,6 +67,30 @@ interface Props {
   initialUsers: AkunRow[];
   currentUserId: string;
   editId: string | null;
+}
+
+function AkunAvatar({ src, nama }: { src: string; nama: string }) {
+  const [imgError, setImgError] = useState(false);
+
+  if (imgError) {
+    return (
+      <span className="inline-flex items-center gap-1 text-xs text-gray-400">
+        <ImageIcon className="w-3.5 h-3.5" /> —
+      </span>
+    );
+  }
+
+  return (
+    <span className="relative inline-block w-8 h-8 rounded-full overflow-hidden bg-gray-100 border border-gray-200 shrink-0">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt={nama}
+        onError={() => setImgError(true)}
+        className="w-full h-full object-cover"
+      />
+    </span>
+  );
 }
 
 export function ManajemenAkunClient({
@@ -275,14 +298,7 @@ export function ManajemenAkunClient({
                   </Td>
                   <Td>
                     {u.fotoProfilUrl ? (
-                      <span className="relative inline-block w-8 h-8 rounded-full overflow-hidden bg-gray-100">
-                        <Image
-                          src={u.fotoProfilUrl}
-                          alt={u.nama}
-                          fill
-                          className="object-cover"
-                        />
-                      </span>
+                      <AkunAvatar src={u.fotoProfilUrl} nama={u.nama} />
                     ) : (
                       <span className="inline-flex items-center gap-1 text-xs text-gray-400">
                         <ImageIcon className="w-3.5 h-3.5" /> —

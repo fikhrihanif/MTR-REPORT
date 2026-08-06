@@ -54,7 +54,7 @@ export async function buildLogServerWorkbook(
   logoPath?: string
 ): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "fq-Report";
+  wb.creator = "ITS";
   wb.created = new Date();
 
   const ws = wb.addWorksheet("Rekap Log Server", {

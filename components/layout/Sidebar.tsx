@@ -221,7 +221,7 @@ export function Sidebar({ role, logoUrl }: { role: Role; logoUrl?: string | null
 
       {/* Footer: versi */}
       <div className="px-5 py-3 border-t border-primary-700/50">
-        <p className="text-xs text-primary-400 text-center">fq-Report v1.0</p>
+        <p className="text-xs text-primary-400 text-center">ITS v1.0</p>
       </div>
     </aside>
   );

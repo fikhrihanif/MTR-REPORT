@@ -28,6 +28,7 @@ export interface TicketListItem {
   wsKerusakan: string;
   wsTglKeVendor: Date | null;
   wsVendor: string | null;
+  wsPicVendor: string | null;
   wsTglSelesaiVendor: Date | null;
   wsTglKembaliKeCabang: Date | null;
   wsPicTerima: string | null;
@@ -106,6 +107,7 @@ export async function listTickets(f: TicketListFilter): Promise<TicketListItem[]
       wsKerusakan: t.wsKerusakan,
       wsTglKeVendor: t.wsTglKeVendor,
       wsVendor: t.wsVendor,
+      wsPicVendor: t.wsPicVendor,
       wsTglSelesaiVendor: t.wsTglSelesaiVendor,
       wsTglKembaliKeCabang: t.wsTglKembaliKeCabang,
       wsPicTerima: t.wsPicTerima,
@@ -192,6 +194,7 @@ export async function listWorkstationWeeklyTickets(
       wsKerusakan: t.wsKerusakan,
       wsTglKeVendor: t.wsTglKeVendor,
       wsVendor: t.wsVendor,
+      wsPicVendor: t.wsPicVendor,
       wsTglSelesaiVendor: t.wsTglSelesaiVendor,
       wsTglKembaliKeCabang: t.wsTglKembaliKeCabang,
       wsPicTerima: t.wsPicTerima,
@@ -250,6 +253,7 @@ export interface TicketDetail {
   wsKerusakan: string;
   wsTglKeVendor: Date | null;
   wsVendor: string | null;
+  wsPicVendor: string | null;
   wsTglSelesaiVendor: Date | null;
   wsTglKembaliKeCabang: Date | null;
   wsPicTerima: string | null;
@@ -297,6 +301,7 @@ export async function getTicketDetail(id: string): Promise<TicketDetail | null> 
     wsKerusakan: t.wsKerusakan,
     wsTglKeVendor: t.wsTglKeVendor,
     wsVendor: t.wsVendor,
+    wsPicVendor: t.wsPicVendor,
     wsTglSelesaiVendor: t.wsTglSelesaiVendor,
     wsTglKembaliKeCabang: t.wsTglKembaliKeCabang,
     wsPicTerima: t.wsPicTerima,

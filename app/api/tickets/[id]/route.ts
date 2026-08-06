@@ -55,6 +55,7 @@ export async function PATCH(req: Request, { params }: Params) {
         keterangan: body?.keterangan !== undefined ? optStr(body?.keterangan) : undefined,
         wsTglKeVendor: body?.wsTglKeVendor !== undefined ? (body.wsTglKeVendor ? new Date(body.wsTglKeVendor) : null) : undefined,
         wsVendor: body?.wsVendor !== undefined ? optStr(body?.wsVendor) : undefined,
+        wsPicVendor: body?.wsPicVendor !== undefined ? optStr(body?.wsPicVendor) : undefined,
         wsTglSelesaiVendor: body?.wsTglSelesaiVendor !== undefined ? (body.wsTglSelesaiVendor ? new Date(body.wsTglSelesaiVendor) : null) : undefined,
         wsTglKembaliKeCabang: body?.wsTglKembaliKeCabang !== undefined ? (body.wsTglKembaliKeCabang ? new Date(body.wsTglKembaliKeCabang) : null) : undefined,
         wsPicTerima: body?.wsPicTerima !== undefined ? optStr(body?.wsPicTerima) : undefined,

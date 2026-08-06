@@ -7,6 +7,7 @@ import { Download, FileSpreadsheet, FileText, Printer, CheckCircle2, Plus, Trash
 import { Card, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
+import { formatDeviceSummary } from "@/lib/format";
 
 interface Props {
   today: string; // YYYY-MM-DD
@@ -27,6 +28,7 @@ interface DeviceItem {
   id: string;
   namaPerangkat: string;
   sn: string;
+  wsMerekKomputer?: string;
 }
 
 async function downloadFile(
@@ -168,13 +170,14 @@ function RekapLaporanContent({ today }: Props) {
     const isEdc = t.wsMerekKomputer.toLowerCase().includes("edc");
     const namaPerangkat = t.wsMerekKomputer.replace(/^\[.*?\]\s*/, "") || (isEdc ? "Mesin EDC" : "Komputer All in One");
     const sn = t.wsSnKomputer || "-";
+    const wsMerekKomputer = t.wsMerekKomputer;
 
     if (resetList) {
-      setDeviceList([{ id: t.id, namaPerangkat, sn }]);
+      setDeviceList([{ id: t.id, namaPerangkat, sn, wsMerekKomputer }]);
     } else {
       setDeviceList((prev) => {
         if (prev.some((d) => d.id === t.id)) return prev;
-        return [...prev, { id: t.id, namaPerangkat, sn }];
+        return [...prev, { id: t.id, namaPerangkat, sn, wsMerekKomputer }];
       });
     }
 
@@ -213,7 +216,8 @@ function RekapLaporanContent({ today }: Props) {
       const isEdc = found.wsMerekKomputer.toLowerCase().includes("edc");
       const namaPerangkat = found.wsMerekKomputer.replace(/^\[.*?\]\s*/, "") || (isEdc ? "Mesin EDC" : "Komputer All in One");
       const sn = found.wsSnKomputer || "-";
-      setDeviceList((prev) => [...prev, { id: found.id, namaPerangkat, sn }]);
+      const wsMerekKomputer = found.wsMerekKomputer;
+      setDeviceList((prev) => [...prev, { id: found.id, namaPerangkat, sn, wsMerekKomputer }]);
       setAddDeviceId("");
     }
   }
@@ -542,7 +546,7 @@ function RekapLaporanContent({ today }: Props) {
 
                   {/* PARAGRAF PENYERAHAN */}
                   <p className="mb-4 text-justify leading-relaxed">
-                    Pada hari ini <strong>{dateFormatted.hari}</strong> Tanggal <strong>{dateFormatted.tglFull}</strong> telah di lakukan penyerahan <strong>{deviceList.length} unit perangkat {tipeHeaderLabel}</strong> milik <strong>{baForm.cabang.startsWith('Cabang') ? baForm.cabang : `Cabang ${baForm.cabang}`}</strong> dengan detail sebagai berikut:
+                    Pada hari ini <strong>{dateFormatted.hari}</strong> Tanggal <strong>{dateFormatted.tglFull}</strong> telah di lakukan penyerahan <strong>{formatDeviceSummary(deviceList)}</strong> milik <strong>{baForm.cabang.startsWith('Cabang') ? baForm.cabang : `Cabang ${baForm.cabang}`}</strong> dengan detail sebagai berikut:
                   </p>
 
                   {/* TABEL RINCIAN MULTI-DEVICE */}

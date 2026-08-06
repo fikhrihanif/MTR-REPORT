@@ -63,6 +63,7 @@ export function TicketDetailClient({
   // State Penyerahan ke Vendor Modal
   const [vendorModalOpen, setVendorModalOpen] = useState(false);
   const [vendorNameInput, setVendorNameInput] = useState(ticket.wsVendor || "");
+  const [vendorPicInput, setVendorPicInput] = useState(ticket.wsPicVendor || "");
   const [vendorSaving, setVendorSaving] = useState(false);
   const [vendorErr, setVendorErr] = useState("");
   const [vendorOptions, setVendorOptions] = useState<string[]>(["PT Infomedia", "Vendor Lenovo", "PT Multipolar", "Vendor HP", "PT Visionet"]);
@@ -109,6 +110,7 @@ export function TicketDetailClient({
         const data = await res.json();
         setTicket(data.item);
         if (data.item.wsVendor) setVendorNameInput(data.item.wsVendor);
+        if (data.item.wsPicVendor) setVendorPicInput(data.item.wsPicVendor);
         if (data.item.wsPicTerima) setPicTerimaInput(data.item.wsPicTerima);
         if (data.item.keterangan) setKeteranganCabangInput(data.item.keterangan);
       }
@@ -154,8 +156,9 @@ export function TicketDetailClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           wsVendor: vendorNameInput.trim(),
+          wsPicVendor: vendorPicInput.trim() || null,
           wsTglKeVendor: new Date().toISOString(),
-          activityText: `Penyerahan ke Vendor ${vendorNameInput.trim()}`,
+          activityText: `Penyerahan ke Vendor ${vendorNameInput.trim()}${vendorPicInput.trim() ? ` (PIC Vendor: ${vendorPicInput.trim()})` : ""}`,
         }),
       });
       const data = await res.json();
@@ -550,6 +553,7 @@ export function TicketDetailClient({
             <div className="space-y-2 text-sm">
               <Field label="Kerusakan" value={ticket.wsKerusakan} />
               <Field label="Vendor" value={ticket.wsVendor} />
+              <Field label="PIC / Perwakilan Vendor" value={ticket.wsPicVendor} />
               <Field label="Tanggal ke Vendor" value={ticket.wsTglKeVendor ? fmtDateTime(ticket.wsTglKeVendor) : null} />
               <Field label="Selesai Vendor" value={ticket.wsTglSelesaiVendor ? fmtDateTime(ticket.wsTglSelesaiVendor) : null} />
               <Field label="Kembali ke Cabang" value={ticket.wsTglKembaliKeCabang ? fmtDateTime(ticket.wsTglKembaliKeCabang) : null} />
@@ -602,6 +606,13 @@ export function TicketDetailClient({
               placeholder="cth: PT Infomedia / Vendor Lenovo"
               value={vendorNameInput}
               onChange={(e) => setVendorNameInput(e.target.value)}
+            />
+
+            <Input
+              label="Nama PIC / Perwakilan Vendor (Penerima Perangkat)"
+              placeholder="cth: Budi (Teknisi Vendor)"
+              value={vendorPicInput}
+              onChange={(e) => setVendorPicInput(e.target.value)}
             />
           </div>
           {vendorErr && <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-md px-3 py-2">{vendorErr}</p>}

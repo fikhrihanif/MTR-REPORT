@@ -1,7 +1,7 @@
 import { SignJWT, jwtVerify } from "jose";
 import type { Role } from "@/lib/roles";
 
-export const COOKIE_NAME = "mtr_session";
+export const COOKIE_NAME = "its_session";
 
 /** Durasi sesi: 12 jam (mencakup shift terpanjang D/E). */
 export const SESSION_MAX_AGE = 60 * 60 * 12;

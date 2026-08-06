@@ -58,3 +58,55 @@ export function toWibInputValue(d: Date | string): string {
 export function wibInputToISO(v: string): string {
   return new Date(`${v}:00+07:00`).toISOString();
 }
+
+export interface DeviceSummaryItem {
+  namaPerangkat: string;
+  wsMerekKomputer?: string;
+}
+
+export function getDeviceCategoryLabel(item: DeviceSummaryItem): string {
+  const str = `${item.wsMerekKomputer || ""} ${item.namaPerangkat || ""}`.toLowerCase();
+
+  if (str.includes("edc")) {
+    return "Mesin EDC";
+  }
+  if (str.includes("aio") || str.includes("all in one") || str.includes("all-in-one")) {
+    return "Komputer All in One";
+  }
+  if (str.includes("laptop")) {
+    return "Komputer Laptop";
+  }
+  if (str.includes("mini pc") || str.includes("minipc")) {
+    return "Komputer Mini PC";
+  }
+  return "Komputer Desktop";
+}
+
+/** Formats device list into Indonesian summary sentence e.g. "2 unit perangkat Komputer Desktop dan 1 unit perangkat Mesin EDC" */
+export function formatDeviceSummary(deviceList: DeviceSummaryItem[]): string {
+  if (!deviceList || deviceList.length === 0) {
+    return "0 unit perangkat";
+  }
+
+  const countsMap = new Map<string, number>();
+  for (const item of deviceList) {
+    const category = getDeviceCategoryLabel(item);
+    countsMap.set(category, (countsMap.get(category) ?? 0) + 1);
+  }
+
+  const parts: string[] = [];
+  for (const [category, count] of countsMap.entries()) {
+    parts.push(`${count} unit perangkat ${category}`);
+  }
+
+  if (parts.length === 1) {
+    return parts[0];
+  }
+  if (parts.length === 2) {
+    return `${parts[0]} dan ${parts[1]}`;
+  }
+
+  const last = parts.pop();
+  return `${parts.join(", ")} dan ${last}`;
+}
+

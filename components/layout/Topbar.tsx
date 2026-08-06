@@ -28,6 +28,7 @@ export function Topbar({ user }: { user: SessionUser }) {
   const [loggingOut, setLoggingOut] = useState(false);
   const [showWarningModal, setShowWarningModal] = useState(false);
   const [activeCount, setActiveCount] = useState(0);
+  const [imgError, setImgError] = useState(false);
 
   async function handleLogout() {
     setDropdownOpen(false);
@@ -97,11 +98,12 @@ export function Topbar({ user }: { user: SessionUser }) {
             className="flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-lg hover:bg-gray-100 transition-colors"
           >
             <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center shrink-0 overflow-hidden">
-              {user.fotoProfilUrl ? (
+              {user.fotoProfilUrl && !imgError ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={user.fotoProfilUrl}
                   alt={user.nama}
+                  onError={() => setImgError(true)}
                   className="w-full h-full object-cover"
                 />
               ) : (

@@ -22,7 +22,7 @@ class NagariApp extends StatelessWidget {
     const accentColor = Color(0xFF0D9BD2);
 
     return MaterialApp(
-      title: 'MTR-Report Mobile — Bank Nagari',
+      title: 'ITS Mobile — Bank Nagari',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
@@ -228,7 +228,7 @@ class _SplashScreenState extends State<SplashScreen>
                           ),
                           const SizedBox(height: 24),
                           const Text(
-                            'MTR-Report',
+                            'ITS',
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: 28,
@@ -437,7 +437,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 18),
                   const Text(
-                    'MTR-Report Mobile',
+                    'ITS Mobile',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 24,
@@ -920,7 +920,7 @@ class AkunPage extends StatelessWidget {
             child: const ListTile(
               leading: CircleAvatar(backgroundColor: Color(0xFFF1F5F9), child: Icon(Icons.info_outline_rounded, color: Color(0xFF475569))),
               title: Text('Versi Aplikasi', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              subtitle: Text('MTR-Report Mobile v1.0 • Bank Nagari', style: TextStyle(fontSize: 12)),
+              subtitle: Text('ITS Mobile v1.0 • Bank Nagari', style: TextStyle(fontSize: 12)),
             ),
           ),
           const SizedBox(height: 24),

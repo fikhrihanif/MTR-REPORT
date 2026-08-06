@@ -1,20 +1,20 @@
-name: fq_report_project
+name: its_project
 
 services:
   db:
     image: postgres:16-alpine
-    container_name: fq_db
+    container_name: its_db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: fq_user
-      POSTGRES_PASSWORD: fq_pass
-      POSTGRES_DB: fq_report_db
+      POSTGRES_USER: its_user
+      POSTGRES_PASSWORD: its_pass
+      POSTGRES_DB: its_db
     volumes:
-      - fq_postgres_data:/var/lib/postgresql/data
+      - its_postgres_data:/var/lib/postgresql/data
     ports:
       - "5435:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U fq_user -d fq_report_db"]
+      test: ["CMD-SHELL", "pg_isready -U its_user -d its_db"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -23,13 +23,13 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: fq_app
+    container_name: its_app
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: "postgresql://fq_user:fq_pass@db:5432/fq_report_db?schema=public"
+      DATABASE_URL: "postgresql://its_user:its_pass@db:5432/its_db?schema=public"
       AUTH_SECRET: "change-this-secret-in-production"
       NODE_ENV: "production"
       # Token bot Telegram (dari @BotFather) — dipakai polling handler /start & /id
@@ -39,7 +39,11 @@ services:
       - "3050:3000"
     volumes:
       - ./public:/app/public
+      - ./backup_db:/app/backup_db
+      - ./data:/app/data
 
 volumes:
-  fq_postgres_data:
+  its_postgres_data:
+
+
 

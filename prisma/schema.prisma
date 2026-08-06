@@ -71,7 +71,7 @@ model ServerAccessLog {
 model WorkstationMaster {
   id           String   @id @default(cuid())
   namaCabang   String   @unique @map("nama_cabang")
-  kodeKantor   String?  @unique @map("kode_kantor")
+  kodeKantor   String?  @map("kode_kantor")
   lokasiKantor String?  @map("lokasi_kantor")
   tickets      Ticket[]
 
@@ -100,6 +100,7 @@ model Ticket {
   wsKerusakan          String          @map("ws_kerusakan")
   wsTglKeVendor        DateTime?       @map("ws_tgl_ke_vendor")
   wsVendor             String?         @map("ws_vendor")
+  wsPicVendor          String?         @map("ws_pic_vendor")
   wsTglSelesaiVendor   DateTime?       @map("ws_tgl_selesai_vendor")
   wsTglKembaliKeCabang DateTime?       @map("ws_tgl_kembali_ke_cabang")
   wsPicTerima          String?         @map("ws_pic_terima")
@@ -128,4 +129,13 @@ model TicketActivity {
   user   User   @relation(fields: [userId], references: [id])
 
   @@map("ticket_activities")
+}
+
+model MasterOption {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("master_options")
 }

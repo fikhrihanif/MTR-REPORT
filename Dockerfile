@@ -17,6 +17,7 @@ RUN npm run build
 
 # Production
 FROM base AS runner
+RUN apk add --no-cache postgresql-client
 WORKDIR /app
 ENV NODE_ENV=production
 RUN addgroup --system --gid 1001 nodejs

@@ -76,7 +76,7 @@ export default function LoginPage() {
           <div className="bg-primary px-8 pt-8 pb-6 text-center">
             <AppLogo logoUrl={logoUrl} className="w-40 h-12 mx-auto mb-3" priority />
             <h1 className="text-white text-lg font-display font-bold">
-              fq-Report
+              ITS
             </h1>
             <p className="text-primary-200 text-xs mt-0.5">
               Monitoring &amp; Tiket Gangguan ATM &amp; Jaringan
@@ -93,7 +93,7 @@ export default function LoginPage() {
               <User2 className="absolute left-3 top-[34px] w-4 h-4 text-gray-400 pointer-events-none" />
               <Input
                 label="Username"
-                placeholder="mis. fq3"
+                placeholder="mis. its1"
                 autoComplete="username"
                 required
                 value={username}

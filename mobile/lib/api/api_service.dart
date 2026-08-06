@@ -4,14 +4,14 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 // ─── BASE URL DINAMIS ────────────────────────────────────────────────────────
 // Default Hotspot Windows IP: 192.168.137.1 (Bisa diubah secara langsung via menu di HP)
-String _currentBaseUrl = 'http://192.168.137.1:3000/api';
+String _currentBaseUrl = 'http://192.168.137.1:3050/api';
 
 String get baseUrl => _currentBaseUrl;
 
 Future<void> setCustomServerIp(String ipOrHost) async {
   var clean = ipOrHost.trim().replaceAll('http://', '').replaceAll('https://', '').replaceAll('/api', '').replaceAll('/', '');
   if (!clean.contains(':')) {
-    clean = '$clean:3000';
+    clean = '$clean:3050';
   }
   _currentBaseUrl = 'http://$clean/api';
   try {
